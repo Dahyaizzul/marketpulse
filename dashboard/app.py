@@ -95,15 +95,18 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 section[data-testid="stSidebar"] {{ background: linear-gradient(180deg, #0D211E 0%, #0A1715 45%, #08120F 100%);
    border-right: 1px solid {BORDER}; }}
 section[data-testid="stSidebar"] .stButton button {{
-   width: 100%; justify-content: flex-start; background: rgba(255,255,255,0.015); border: 1px solid {BORDER};
-   border-radius: 14px; color: #C9DAD7; padding: 10px 14px; font-weight: 500; transition: all .15s; }}
+   width: 100%; justify-content: flex-start; background: transparent; border: 1px solid transparent; min-height: 0;
+   border-radius: 10px; color: #B9C9C6; padding: 7px 12px; font-weight: 500; transition: all .15s; }}
+section[data-testid="stSidebar"] .stButton {{ margin-bottom: -10px; }}
+section[data-testid="stSidebar"] .stButton button span[data-testid="stIconMaterial"] {{ color: #7F9894; font-size: 1.15rem; }}
+.navgrp {{ font-size: .68rem; letter-spacing: .16em; color: #6F8783; font-weight: 700; margin: 18px 0 2px 12px; }}
 section[data-testid="stSidebar"] .stButton button > div {{ justify-content: flex-start; width: 100%; }}
 section[data-testid="stSidebar"] .stButton button p {{ text-align: left; }}
-section[data-testid="stSidebar"] .stButton button:hover {{ border-color: {CYAN2}; color: {TEXT}; background: rgba(34,229,208,0.06); }}
+section[data-testid="stSidebar"] .stButton button:hover {{ color: {TEXT}; background: rgba(34,229,208,0.06); }}
 section[data-testid="stSidebar"] .stButton button[kind="primary"] {{
-   background: linear-gradient(90deg, rgba(34,229,208,0.22), rgba(34,229,208,0.05)); border-color: rgba(34,229,208,0.55);
-   color: {TEXT}; font-weight: 700; box-shadow: 0 0 18px rgba(34,229,208,0.15) inset; }}
-.brand {{ display:flex; align-items:center; gap:12px; margin: 6px 0 22px 4px; }}
+   background: rgba(34,229,208,0.10); border-color: rgba(34,229,208,0.35); color: {CYAN}; font-weight: 600; box-shadow: none; }}
+section[data-testid="stSidebar"] .stButton button[kind="primary"] p, section[data-testid="stSidebar"] .stButton button[kind="primary"] span {{ color: {CYAN} !important; }}
+.brand {{ display:flex; align-items:center; gap:12px; margin: 0 0 6px 8px; }}
 .brand img {{ width: 44px; height: 44px; filter: drop-shadow(0 0 14px rgba(34,229,208,0.45)); }}
 .brand .name {{ font-size: 1.25rem; font-weight: 800; color: {TEXT}; letter-spacing: -0.01em; line-height: 1.1; }}
 .brand .name span {{ color: {CYAN}; }}
@@ -324,6 +327,9 @@ input::placeholder, textarea::placeholder {{ color: #8CA29E !important; -webkit-
 div[data-testid="stButtonGroup"] button p, section[data-testid="stSidebar"] .stButton button p {{ color: #0B2420; }}
 [data-testid="stSpinner"] * {{ color: #0B2420 !important; }}
 section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {{ color: #0B2420; }}
+section[data-testid="stSidebar"] .stButton button[kind="primary"] {{ background: rgba(14,165,149,0.12) !important; border-color: rgba(14,165,149,0.45) !important; }}
+section[data-testid="stSidebar"] .stButton button[kind="primary"] p, section[data-testid="stSidebar"] .stButton button[kind="primary"] span {{ color: #0B7F73 !important; }}
+.navgrp {{ color: #6B827E; }}
 .hero {{ box-shadow: 0 20px 50px rgba(14,165,149,0.12); }}
 </style>
 """
@@ -394,10 +400,22 @@ def card_box(key):
 @st.cache_resource(show_spinner="Loading the data…")
 def load():
     art_ = pd.read_csv(ASSETS / "articles.csv.gz", keep_default_na=False, na_values={"url_label": [""]})
+    art_["pub_date"] = np.where(art_["pub_date"].astype(str) > CRAWL_END, "unknown", art_["pub_date"])   # crawler dates after the crawl are impossible
     labels_ = pd.read_csv(ASSETS / "sentiment_labels.csv")
     examples_ = pd.read_csv(ASSETS / "examples.csv")
     res_ = json.loads((ASSETS / "results.json").read_text())
     return art_, labels_, examples_, res_
+
+
+CRAWL_END = "2026-08-05"
+
+
+@st.cache_resource(show_spinner=False)
+def realcase():
+    """Unseen articles of the second crawl with the answers of Stage 1-3 (exported by notebook 05)."""
+    a_ = pd.read_csv(ASSETS / "realcase_articles.csv.gz", keep_default_na=False, na_values={"url_label": [""]})
+    a_["is_market"] = a_["is_market"].astype(str).str.lower().eq("true")
+    return a_, json.loads((ASSETS / "realcase_results.json").read_text())
 
 
 @st.cache_resource(show_spinner="Training the two models (only the first time)…")
@@ -460,10 +478,13 @@ art = articles()
 mk = art[art["is_market"]]
 
 # ------------------------------------------------------------------ sidebar navigation (+ links via ?page=…)
-PAGES = [("Overview", ":material/space_dashboard:"), ("Workflow", ":material/account_tree:"),
-         ("Data Source", ":material/newspaper:"), ("EDA", ":material/query_stats:"), ("Market Map", ":material/hub:"),
-         ("Stock Profile", ":material/insights:"), ("Tools", ":material/build:"),
-         ("Model Results", ":material/leaderboard:"), ("Test News", ":material/fact_check:")]
+NAV = [("OVERVIEW", [("Overview", ":material/space_dashboard:"), ("Workflow", ":material/account_tree:")]),
+       ("TRAINING", [("Data Source", ":material/database:"), ("EDA", ":material/query_stats:"),
+                     ("Model Results", ":material/leaderboard:"), ("Tools", ":material/build:")]),
+       ("REAL CASE", [("Unseen Data", ":material/travel_explore:"), ("New-Data Check", ":material/verified:"),
+                      ("Market Map", ":material/hub:"), ("Stock Profile", ":material/candlestick_chart:")]),
+       ("TRY IT", [("Test News", ":material/fact_check:")])]
+PAGES = [p_ for _, items in NAV for p_ in items]
 NAMES = [n for n, _ in PAGES]
 if "page" not in st.session_state:
     st.session_state.page = "Overview"
@@ -473,16 +494,16 @@ if qp in NAMES and st.session_state.get("_qp") != qp:
 with st.sidebar:
     st.markdown(f'<div class="brand"><img src="data:image/svg+xml;base64,{LOGO}"/><div><div class="name">Market<span>Pulse</span></div>'
                 f'<div class="tag">Market News Intelligence</div></div></div>', unsafe_allow_html=True)
-    for name, icon in PAGES:
-        if btn(name, icon=icon, key=f"nav_{name}", type="primary" if st.session_state.page == name else "secondary"):
-            st.session_state.page = name
-            st.query_params.clear()
-            st.session_state["_qp"] = None
-            st.rerun()
-    st.markdown('<div style="height:10px"></div>', unsafe_allow_html=True)
-    st.toggle(":material/light_mode: Light mode", key="light_mode", help="Switch between the dark and the light design.")
-    st.markdown('<div class="side-foot"><p><b>Portfolio project</b><br>DQLab Machine Learning Bootcamp · Batch 26<br><br>'
-                '<b>Author</b><br>Dahya</p></div>', unsafe_allow_html=True)
+    for group, items in NAV:
+        st.markdown(f'<div class="navgrp">{group}</div>', unsafe_allow_html=True)
+        for name, icon in items:
+            if btn(name, icon=icon, key=f"nav_{name}", type="primary" if st.session_state.page == name else "secondary"):
+                st.session_state.page = name
+                st.query_params.clear()
+                st.session_state["_qp"] = None
+                st.rerun()
+    st.markdown('<div style="height:22px"></div>', unsafe_allow_html=True)
+    st.toggle(":material/light_mode: Light mode", key="light_mode")
 
 
 def link(page, text, cls=""):
@@ -579,7 +600,7 @@ def page_overview():
       <div class="btns">{link("Workflow", "How it works")}{link("Data Source", "Browse the news data")}</div>
     </div>""", unsafe_allow_html=True)
 
-    st.markdown(f'<div class="sec"><div class="h">Model highlights{info_html("A one-glance summary of the project. Card 1: how well the market news filter works on 333 unseen test articles (the small bars are the 6 models; cyan is the best). Card 2: how well the sentiment model works (the bars are the 5 sentiment methods). Card 3: the result of running both models on all the news: how many market articles were found and how many were positive, neutral or negative.", True)}</div>{link("Model Results", "See all results")}</div>',
+    st.markdown(f'<div class="sec"><div class="h">Model highlights{info_html("A one-glance summary of the project. Card 1: how well the market news filter works on 333 locked test articles (the small bars are the 6 models; cyan is the best). Card 2: how well the sentiment model works (the bars are the 5 sentiment methods). Card 3: the result of running both models on all the news: how many market articles were found and how many were positive, neutral or negative.", True)}</div>{link("Model Results", "See all results")}</div>',
                 unsafe_allow_html=True)
 
     test = pd.DataFrame(S1["test"], index=S1["test_columns"]).T.sort_values("f1")
@@ -589,7 +610,7 @@ def page_overview():
     c1.markdown(f"""
       <div class="mcard"><div class="top"><div class="ico">S1</div><div><div class="t">Market news filter</div>
         <div class="s">TF-IDF + Logistic Regression</div></div><div class="badge">Best</div></div>
-        <div class="k">Test F1 · 333 unseen articles</div><div class="v">0.905</div>
+        <div class="k">Test F1 · 333 locked test articles</div><div class="v">0.905</div>
         {bars_svg(test["f1"].values, [i == "TF-IDF + Logistic Regression" for i in test.index])}
         <div class="row"><div><div class="k">Precision</div><div class="x">0.916</div></div>
           <div><div class="k">Recall @0.40</div><div class="x">0.91</div></div>
@@ -692,7 +713,7 @@ STEPS = [
      "Every model predicts the 333 locked test articles once.",
      "Precision, recall, F1, ROC-AUC, PR-AUC, confusion matrix",
      "Shows performance on news the model has never seen. CV ≈ test means no overfitting.", "0.905", "test F1 · TF-IDF + LR",
-     "On 333 unseen articles the best model reaches F1 0.905, almost the same as in cross-validation, so it does not overfit."),
+     "On 333 locked test articles the best model reaches F1 0.905, almost the same as in cross-validation, so it does not overfit."),
     ("Stage 1 · Market filter", "Per outlet", "Check every outlet",
      "Look at the test results inside each news outlet separately.",
      "Recall and precision per outlet",
@@ -812,7 +833,7 @@ SUBFLOWS = [
      [("5-fold cross-validation", "average of 5 rounds")], [("Best model", "TF-IDF + LR")]],
     [[("Training set", "out-of-fold probabilities")], [("Precision–recall curve", "all possible cut-offs")],
      [("Rule", "keep recall ≥ 90%, best precision")], [("Threshold", "0.397 ≈ 0.40")]],
-    [[("Trained models", "fit on all 1,329")], [("Predict the test set", "333 unseen articles")],
+    [[("Trained models", "fit on all 1,329")], [("Predict the test set", "333 locked test articles")],
      [("Precision · recall · F1", "0.916 · 0.894 · 0.905 at 0.50"), ("With threshold 0.40", "precision 0.91 · recall 0.91"),
       ("Confusion matrix", "76 caught · 9 missed · 7 false alarms")],
      [("CV ≈ test", "0.901 vs 0.905: no overfitting")]],
@@ -1112,33 +1133,31 @@ def thumb_style(r):
     return f"background-image: {grad};"
 
 
-def page_data_source():
-    topbar()
-    ptitle("Where the data comes from", "Data Source",
-           "Indonesian news articles crawled from the front pages of five portals. Browse every article below, search it and filter by outlet, label or sentiment.")
-    kpis([("Raw rows", f"{EDA['raw_rows']:,}", "crawled articles", False), ("Unique articles", f"{EDA['unique_rows']:,}",
-          f"{EDA['dup_content']:,} duplicates removed", True), ("News portals", "5", "Antara · Detik · CNBC · Kontan · Bisnis", False),
-          ("Publication window", "2 days", "4–5 August 2026 (99%)", False)])
-    st.markdown('<div class="sec"><div class="h">How the news was collected</div><span>Selenium · BeautifulSoup · Elasticsearch</span></div>',
-                unsafe_allow_html=True)
-    st.markdown(f'<div class="wf-wrap">{subflow_svg(SUBFLOWS[0])}</div>', unsafe_allow_html=True)
 
-    st.markdown('<div class="sec"><div class="h">News library</div><span>Pictures appear when the crawled article contained one</span></div>',
-                unsafe_allow_html=True)
-    c1, c2, c3, c4, c5 = st.columns([2.4, 1.2, 1.4, 1.1, 0.9])
-    q = c1.text_input("Search", placeholder="Search title or summary…", label_visibility="collapsed")
+def nice_day(d):
+    return f"{int(d[8:])} Aug 2026" if isinstance(d, str) and d.startswith("2026-08") else "date unknown"
+
+
+def news_library(d, key, title="News library"):
+    """Browsable article cards. Every date is the article's published_at date."""
+    st.markdown(f'<div class="sec"><div class="h">{title}</div><span>dates = published_at</span></div>', unsafe_allow_html=True)
+    c1, c2, c3, c4, c5, c6 = st.columns([2.2, 1.1, 1.1, 1.4, 1.1, 0.8])
+    q = c1.text_input("Search", placeholder="Search title or summary…", label_visibility="collapsed", key=f"{key}_q")
     outlets = ["All outlets"] + [OUTLET_NAME[o] for o in ["antaranews", "detik", "cnbcindonesia", "kontan", "bisnis"]]
-    o_sel = c2.selectbox("Outlet", outlets, label_visibility="collapsed")
-    l_sel = c3.selectbox("Label", ["All labels", "Market (URL label)", "Not market (URL label)", "Market (found by model)", "Unlabeled"],
-                         label_visibility="collapsed")
-    s_sel = c4.selectbox("Sentiment", ["Any sentiment", "positive", "neutral", "negative"], label_visibility="collapsed")
-    view = c5.selectbox("View", ["Grid", "List"], label_visibility="collapsed")
-
-    d = art.copy()
+    o_sel = c2.selectbox("Outlet", outlets, label_visibility="collapsed", key=f"{key}_o")
+    days = sorted(d["pub_date"].astype(str).unique(), key=lambda x: (x == "unknown", x))
+    day_sel = c3.selectbox("Published", ["All dates"] + days, label_visibility="collapsed", key=f"{key}_d",
+                           format_func=lambda x: x if x == "All dates" else nice_day(x))
+    l_sel = c4.selectbox("Label", ["All labels", "Market (URL label)", "Not market (URL label)", "Market (found by model)", "Unlabeled"],
+                         label_visibility="collapsed", key=f"{key}_l")
+    s_sel = c5.selectbox("Sentiment", ["Any sentiment (predicted)", "positive", "neutral", "negative"], label_visibility="collapsed", key=f"{key}_s")
+    view = c6.selectbox("View", ["Grid", "List"], label_visibility="collapsed", key=f"{key}_v")
     if q:
-        d = d[d["title"].str.contains(q, case=False, na=False) | d["lead"].str.contains(q, case=False, na=False)]
+        d = d[d["title"].str.contains(q, case=False, na=False) | d["lead"].astype(str).str.contains(q, case=False, na=False)]
     if o_sel != "All outlets":
         d = d[d["outlet"] == {v: k for k, v in OUTLET_NAME.items()}[o_sel]]
+    if day_sel != "All dates":
+        d = d[d["pub_date"].astype(str) == day_sel]
     if l_sel == "Market (URL label)":
         d = d[d["url_label"] == 1]
     elif l_sel == "Not market (URL label)":
@@ -1147,32 +1166,44 @@ def page_data_source():
         d = d[d["url_label"].isna() & d["is_market"]]
     elif l_sel == "Unlabeled":
         d = d[d["url_label"].isna()]
-    if s_sel != "Any sentiment":
+    if s_sel != "Any sentiment (predicted)":
         d = d[d["sentiment"] == s_sel]
-    d = d.assign(has_img=d["img"].astype(str).str.startswith("http")).sort_values(["has_img", "pub_date"], ascending=[False, False])
-
+    d = d.assign(has_img=d["img"].astype(str).str.startswith("http")).sort_values(["pub_date", "has_img"], ascending=[True, False])
     per = 24
     pages_n = max(1, int(np.ceil(len(d) / per)))
     a, b = st.columns([4, 1])
     a.markdown(f'<div style="color:{MUTED};font-family:ui-monospace,monospace;padding-top:8px">{len(d):,} documents</div>', unsafe_allow_html=True)
-    pg = b.number_input("Page", 1, pages_n, 1, label_visibility="collapsed")
+    pg = b.number_input("Page", 1, pages_n, 1, label_visibility="collapsed", key=f"{key}_p")
     chunk = d.iloc[(pg - 1) * per: pg * per]
     if view == "Grid":
         cards = []
         for _, r in chunk.iterrows():
             ph = "" if r["has_img"] else f'<span class="ph">{OUTLET_NAME.get(r["outlet"], r["outlet"])}</span>'
             cards.append(f'''<div class="ncard"><div class="thumb" style="{thumb_style(r)}">{ph}{label_chip(r)}<span class="tag">NEWS</span></div>
-              <div class="body"><div class="tt">{r["title"]}</div><div class="src">{r["domain"]}</div>
-              <details><summary>Summary</summary>{r["lead"][:300]}…</details>
-              <div class="foot"><span class="date">{r["pub_date"]}</span>{sent_chip(r)}<a class="open" href="{r["link"]}" target="_blank">Open ↗</a></div></div></div>''')
+              <div class="body"><div class="tt">{escape_html(str(r["title"]))}</div><div class="src">{r["domain"]}</div>
+              <details><summary>Summary</summary>{escape_html(str(r["lead"])[:300])}…</details>
+              <div class="foot"><span class="date" title="published_at">{nice_day(r["pub_date"])}</span>{sent_chip(r)}<a class="open" href="{r["link"]}" target="_blank">Open ↗</a></div></div></div>''')
         st.markdown(f'<div class="ngrid">{"".join(cards)}</div>', unsafe_allow_html=True)
     else:
         rows = []
         for _, r in chunk.iterrows():
-            rows.append(f'''<div class="nrow"><div class="th" style="{thumb_style(r)}"></div><div><div class="tt">{r["title"]}</div>
-              <div class="m">{r["domain"]}</div></div><div class="m">{r["pub_date"]}</div><div class="m">{"market" if r["is_market"] else "not market"}</div>
+            rows.append(f'''<div class="nrow"><div class="th" style="{thumb_style(r)}"></div><div><div class="tt">{escape_html(str(r["title"]))}</div>
+              <div class="m">{r["domain"]}</div></div><div class="m">{nice_day(r["pub_date"])}</div><div class="m">{"market" if r["is_market"] else "not market"}</div>
               <div>{sent_chip(r)}</div><a class="open" style="color:{CYAN};text-decoration:none" href="{r["link"]}" target="_blank">Open ↗</a></div>''')
         st.markdown("".join(rows), unsafe_allow_html=True)
+
+
+def page_data_source():
+    topbar()
+    ptitle("Training data", "Data Source", "The training crawl: 4–5 August 2026, five portals.")
+    kpis([("Raw rows", f"{EDA['raw_rows']:,}", "crawled articles", False), ("Unique articles", f"{EDA['unique_rows']:,}",
+          f"{EDA['dup_content']:,} duplicates removed", True), ("News portals", "5", "Antara · Detik · CNBC · Kontan · Bisnis", False),
+          ("Publication window", "2 days", "4–5 August 2026 (99%)", False)])
+    st.markdown('<div class="sec"><div class="h">How the news was collected</div><span>Selenium · BeautifulSoup · Elasticsearch</span></div>',
+                unsafe_allow_html=True)
+    st.markdown(f'<div class="wf-wrap">{subflow_svg(SUBFLOWS[0])}</div>', unsafe_allow_html=True)
+
+    news_library(art, "lib_train")
 
     with st.expander("Columns in the raw data and how Stage 1 labels were created"):
         table(pd.DataFrame({"Column": ["content", "title", "link", "published_at", "es_id"],
@@ -1228,8 +1259,7 @@ def cloud(col, file, title, info, key):
 
 def page_eda():
     topbar()
-    ptitle("Exploratory data analysis", "EDA", "A visual look at the data before any modelling: article length, class balance, the vocabulary of each class, "
-           "the companies in the news and the sentiment labels. Hover the (i) icon on any chart to see what it means.")
+    ptitle("Training data", "EDA", "A visual look at the training data before any modelling. Hover (i) for details.")
     tab = section_tabs(["Articles", "Market vs not market", "Companies", "Sentiment labels"], "eda_tab")  # only the chosen section is built: much faster than st.tabs
     lab_ = art[art["url_label"].notna()]
     if tab == 0:
@@ -1378,7 +1408,7 @@ TOOLS = [
 
 def page_tools():
     topbar()
-    ptitle("What MarketPulse was built with", "Tools", "Every tool has one job in the pipeline. Classic tools do most of the work; IndoBERT tests whether deep learning adds value.")
+    ptitle("Built with", "Tools", "One job per tool.")
     html = "".join(f'<div class="tool"><div class="ic"><span class="msr">{ic}</span></div><div class="n">{n}</div><div class="r">{r_}</div>'
                    f'<div class="w">{w}</div><div class="u">{"".join(f"<span>{u}</span>" for u in us)}</div></div>'
                    for ic, n, r_, w, us in TOOLS)
@@ -1388,7 +1418,7 @@ def page_tools():
 # ================================================================== MODEL RESULTS
 def page_results():
     topbar()
-    ptitle("Evaluation", "Model Results", "Stage 1 compares six feature/model combinations for the market news filter. Stage 2 compares sentiment models with simple keyword rules.")
+    ptitle("Training data · evaluation", "Model Results", "Stage 1, Stage 2 and Stage 3 on the training crawl.")
     tab = section_tabs(["Stage 1 · Market news filter", "Robustness", "Stage 2 · Sentiment", "Stage 3 · Market map"], "res_tab")  # only the chosen section is built: much faster than st.tabs
     if tab == 3:
         results_stage3_tab()
@@ -1396,7 +1426,7 @@ def page_results():
     test = pd.DataFrame(S1["test"], index=S1["test_columns"]).T
     order = test.sort_values("f1", ascending=False).index.tolist()
     if tab == 0:
-        kpis([("Best model", "TF-IDF + LR", "highest CV and test F1", True), ("Test F1", "0.905", "333 unseen articles", False),
+        kpis([("Best model", "TF-IDF + LR", "highest CV and test F1", True), ("Test F1", "0.905", "333 locked test articles", False),
               ("Test PR-AUC", "0.958", "ranking quality", False), ("Tuned threshold", f"{THR:.2f}", "precision 0.91 · recall 0.91", False)])
         with card_box("r1"):
             o_ = order[::-1]
@@ -1589,8 +1619,7 @@ def read_link(url):
 
 def page_test():
     topbar()
-    ptitle("Try the models", "Test News", "Paste a link to any Indonesian news article, or paste its text. You get two answers: is it market news, "
-           "and if it is, is the news good or bad for investors?")
+    ptitle("Try it", "Test News", "Paste a news link or text. All three engines answer.")
     st.markdown('<div class="sec"><div class="h">How to test an article</div><span>5 steps</span></div>', unsafe_allow_html=True)
     html = "".join(f'<div class="s"><div class="nn">{i}</div><span class="msr ic">{ic}</span><div class="h">{h_}</div><div class="d">{d_}</div></div>'
                    for i, (ic, h_, d_) in enumerate(TUTORIAL, 1))
@@ -1655,10 +1684,10 @@ def analyze(title, content):
         lab_ = probs.idxmax()
         bars = "".join(f'<div class="pbar"><div class="lb">{k}</div><div class="tr"><div style="width:{v*100:.0f}%;height:100%;background:{SENT[k]}"></div></div>'
                        f'<div class="pc">{v:.0%}</div></div>' for k, v in probs.items())
-        a2 = (f'<div class="answer"><div class="q">Answer 2 · Sentiment for investors</div>'
+        a2 = (f'<div class="answer"><div class="q">Answer 2 · Predicted sentiment</div>'
               f'<div class="a" style="color:{SENT[lab_]}">{lab_.capitalize()}</div><div class="e">How sure the model is for each class:</div>{bars}</div>')
     else:
-        a2 = ('<div class="answer"><div class="q">Answer 2 · Sentiment for investors</div><div class="a" style="color:#5F7B77">Skipped</div>'
+        a2 = ('<div class="answer"><div class="q">Answer 2 · Predicted sentiment</div><div class="a" style="color:#5F7B77">Skipped</div>'
               '<div class="e">Sentiment is only measured for market news, because the mood of a football or crime story says nothing to an investor.</div></div>')
     st.markdown(f'<div class="pair">{a1}{a2}</div>', unsafe_allow_html=True)
 
@@ -1723,8 +1752,17 @@ def topic_model():
 
 
 @st.cache_resource(show_spinner=False)
-def market_map():
-    """Topic of every market article + the stock co-mention network (same functions as notebook 04)."""
+def market_map(src="real", day=None):
+    """Topic of every market article + the stock co-mention network (same functions as notebooks 04 and 05).
+    src='real': unseen articles of the second crawl (Real case pages). src='train': the training crawl (Model Results)."""
+    if src == "real":
+        rc_, _ = realcase()
+        m_ = rc_[rc_["is_market"]].copy()
+        if day:
+            m_ = m_[m_["pub_date"].astype(str) == day]
+        m_["codes"] = m_["tickers"].apply(mm.codes_list)
+        G = mm.co_mention_graph(m_["codes"])
+        return m_, R["stage3"]["topic_words"], m_["topic"].value_counts(), mm.importance(G), G
     m_ = art[art["is_market"]].copy()
     if "topic" in m_ and m_["topic"].astype(str).str.len().gt(0).all() and R.get("stage3", {}).get("topic_words"):
         words_ = R["stage3"]["topic_words"]                       # saved by notebook 04
@@ -1740,13 +1778,14 @@ def market_map():
 
 
 @st.cache_resource(show_spinner=False)
-def network_layout():
+def network_layout(src="real", day=None):
     """Stock-topic graph and its layout, computed once (the layout is the slowest part of the Market Map page)."""
     import networkx as nx
-    m_, words, sizes, pr, G = market_map()
+    m_, words, sizes, pr, G = market_map(src, day)
     cnt = m_["codes"].explode().dropna().value_counts()
-    keep = set(cnt[cnt >= 2].index)
+    keep = set(cnt[cnt >= 2].index) if (cnt >= 2).sum() >= 10 else set(cnt.index)   # small days: keep every stock
     B = nx.Graph()
+    B.add_nodes_from("T:" + t for t in sizes.index)
     for t_, cs in zip(m_["topic"], m_["codes"]):
         for c in set(cs) & keep:
             B.add_edge(c, "T:" + t_, weight=B["T:" + t_][c]["weight"] + 1 if B.has_edge(c, "T:" + t_) else 1)
@@ -1778,12 +1817,33 @@ def stock_link(code, text=None):
             f'style="color:{CYAN};text-decoration:none;font-weight:700">{text or code}</a>')
 
 
+
+def day_filter(key):
+    """Published-date filter of the Real case pages (published_at of the unseen articles)."""
+    rc_, _ = realcase()
+    days = sorted(d_ for d_ in rc_.loc[rc_["is_market"], "pub_date"].astype(str).unique() if d_ != "unknown")
+    labels_ = ["All days"] + [day_label(d_) for d_ in days]
+    if "rc_day" not in st.session_state:
+        st.session_state["rc_day"] = "All days"
+    if hasattr(st, "segmented_control"):
+        ch = st.segmented_control("Published", labels_, default=st.session_state["rc_day"] if st.session_state["rc_day"] in labels_ else "All days",
+                                  key=key, label_visibility="collapsed") or "All days"
+    else:
+        ch = st.radio("Published", labels_, horizontal=True, key=key, label_visibility="collapsed")
+    st.session_state["rc_day"] = ch
+    return None if ch == "All days" else days[labels_.index(ch) - 1]
+
+
 def page_market_map():
     topbar()
-    m_, words, sizes, pr, G = market_map()
-    ptitle("Stage 3 · unsupervised learning", "Market Map", "K-Means groups the market articles into topics without any label, and a network "
-           "shows which stocks appear together and in which topics. Click a stock to open its profile.")
-    kpis([("Market articles", f"{len(m_):,}", "found by Stage 1", False), ("Topics", f"{len(sizes)}", "K-Means on TF-IDF + LSA", True),
+    st.markdown('<div style="height:2px"></div>', unsafe_allow_html=True)
+    ptitle("Real case · unseen data · Stage 3", "Market Map", "Unseen market news in the 8 training topics, and the stocks that connect them.")
+    day = day_filter("mm_day")
+    m_, words, sizes, pr, G = market_map("real", day)
+    if len(pr) == 0:
+        note("No two stocks are mentioned together on this day.")
+        return
+    kpis([("Market articles", f"{len(m_):,}", "found by Stage 1", False), ("Topics", f"{len(sizes)}", "found by K-Means in training", True),
           ("Stocks in the news", f"{G.number_of_nodes():,}", f"{(m_['codes'].str.len() > 0).sum()} articles name a stock code", False),
           ("Most central stock", pr.index[0], f"PageRank {pr.iloc[0]:.3f}", False)])
     l, r = st.columns([1.25, 1])
@@ -1793,10 +1853,9 @@ def page_market_map():
         fig = go.Figure()
         for s_ in ["positive", "neutral", "negative"]:
             fig.add_bar(y=ct.index, x=ct[s_], name=s_, orientation="h", marker_color=SENT[s_])
-        fig.update_layout(barmode="stack", title="Topics found by K-Means · articles and sentiment")
-        plot(style(fig, 410), "K-Means put every market article into one of 8 groups that use similar words, without any label. Each group is named from "
-             "its strongest words (see the cards). The colours show the sentiment of the articles from Stage 2: gold and the rupiah were mostly "
-             "bad news in this period, company earnings mostly good news.")
+        fig.update_layout(barmode="stack", title="Topics · articles and predicted sentiment")
+        plot(style(fig, 410), "Every unseen market article is placed in the nearest of the 8 topics that K-Means found in the training data (no new "
+             "clustering). The colours show the sentiment predicted by Stage 2.")
     with r:
         cards = "".join(f'<div class="tool" style="padding:12px 14px"><div class="r">{t}</div><div class="w" style="margin-top:4px">'
                         f'{", ".join(words[t][:6])}</div><div class="u"><span>{sizes[t]} articles</span></div></div>' for t in sizes.index)
@@ -1804,7 +1863,7 @@ def page_market_map():
 
     st.markdown('<div class="sec"><div class="h">Network · stocks and topics</div><span>size = importance (PageRank) · colour = news mood</span></div>',
                 unsafe_allow_html=True)
-    B, pos, tops, fixed, ang, cnt, pos_share = network_layout()
+    B, pos, tops, fixed, ang, cnt, pos_share = network_layout("real", day)
     l, r = st.columns([2.3, 1])
     with l, card_box("bip"):
         fig = go.Figure()
@@ -1841,21 +1900,23 @@ def page_market_map():
         st.markdown(f'<div class="answer" style="height:auto"><div class="q">Most important stocks · PageRank {pr_info}</div>'
                     f'<div class="e" style="margin-top:8px">{rows}</div></div>', unsafe_allow_html=True)
         st.markdown('<div class="answer" style="height:auto;margin-top:12px"><div class="q">How to read it</div><div class="e" style="margin-top:6px">'
-                    'A stock between many topics is discussed in many contexts. A stock next to one topic only, like BBCA near '
-                    '"Stock market today", is discussed in one context. Only articles that name a stock code (Tbk …) appear here, so topics '
-                    'such as "Gold price (Antam)" have few or no dots: those articles rarely write a stock code.</div></div>',
+                    'A stock between many topics is discussed in many contexts; a stock next to one topic is discussed in one context. '
+                    'Only articles that write a stock code (Tbk …) appear here.</div></div>',
                     unsafe_allow_html=True)
 
 
 def page_stock():
     topbar()
-    m_, words, sizes, pr, G = market_map()
+    ptitle("Real case · unseen data · Stage 3", "Stock Profile", "One stock in the unseen market news.")
+    day = day_filter("sp_day")
+    m_, words, sizes, pr, G = market_map("real", day)
     cnt = m_["codes"].explode().dropna().value_counts()
+    if not len(cnt):
+        note("No stock codes in the market news of this day.")
+        return
     options = list(cnt.index)
     q = st.query_params.get("stock")
     default = q if q in options else ("BBCA" if "BBCA" in options else options[0])
-    ptitle("Stage 3 · one stock in detail", "Stock Profile", "Everything the market news says about one stock: how central it is, in which topics it "
-           "appears, which stocks it is mentioned with, and whether the news is good or bad.")
     code = st.selectbox("Choose a stock", options, index=options.index(default),
                         format_func=lambda c: f"{c} · {STOCK_NAMES.get(c, '')} ({cnt[c]} articles)".replace(" ·  (", " ("))
     sub = m_[m_["codes"].apply(lambda cs: code in cs)]
@@ -1873,7 +1934,7 @@ def page_stock():
     kpis([("Market articles", f"{len(sub)}", "mentioning this stock code", False),
           ("Main topic", tc.index[0], f"{tc.iloc[0] / len(sub):.0%} of its articles", True),
           ("Importance", f"#{rank}" if rank else "–", "PageRank in the stock network", False),
-          ("Positive news", f"{pos_:.0%}", f"all market news: {(m_['sentiment'] == 'positive').mean():.0%}", False)])
+          ("Positive (predicted)", f"{pos_:.0%}", f"all market news: {(m_['sentiment'] == 'positive').mean():.0%}", False)])
     l, r = st.columns(2)
     with l, card_box("st_m"):
         c = sub["sentiment"].value_counts().reindex(["positive", "neutral", "negative"]).fillna(0)
@@ -1883,7 +1944,7 @@ def page_stock():
                     textposition="outside")
         fig.add_scatter(x=allc.index, y=allc.values, mode="markers", name="all market news", marker=dict(symbol="line-ew-open", size=40, color=TEXT,
                                                                                                      line=dict(width=2)))
-        fig.update_layout(title=f"Mood of the news about {code}", yaxis=dict(tickformat=".0%", range=[0, 1.1]))
+        fig.update_layout(title=f"Predicted mood of the news about {code}", yaxis=dict(tickformat=".0%", range=[0, 1.1]))
         plot(style(fig, 330), "Bars: the share of positive, neutral and negative articles about this stock (Stage 2 model, my own labels where they exist). "
              "The white lines show the same shares for all market news, so you can see if this stock gets better or worse news than average.")
     with r, card_box("st_t"):
@@ -1917,7 +1978,7 @@ def results_stage3_tab():
     if not s3:
         note("Run notebook 04 to create the Stage 3 results.")
         return
-    m_, words, sizes, pr, G = market_map()
+    m_, words, sizes, pr, G = market_map("train")
     kpis([("Topics (k)", f"{s3['k']}", "chosen from elbow, silhouette and readability", True), ("Silhouette at k=8", f"{s3['silhouette_k']:.3f}", "low: news topics overlap", False),
           ("Stability (ARI)", f"{s3['ari_mean']:.2f}", f"5 random starts · lowest {s3['ari_min']:.2f}", False),
           ("Stock network", f"{s3['n_stocks']} · {s3['n_links']}", "stocks · links", False)])
@@ -1952,10 +2013,113 @@ def results_stage3_tab():
                         unsafe_allow_html=True)
 
 
-# Stage 3 data is cheap now (topics come from notebook 04); the K-Means model itself is only fitted when Test News needs it
-market_map()
+# Stage 3 data is cheap now (topics come from notebooks 04 and 05); K-Means itself is only fitted if the saved topic model is missing
+
+
+# ================================================================== REAL CASE · unseen data of the second crawl (notebook 05)
+OUTLET_SHORT = {"antaranews": "Antara", "detik": "Detik", "bisnis": "Bisnis", "cnbcindonesia": "CNBC", "kontan": "Kontan", "other": "Other"}
+
+
+def day_label(d):
+    return f"{int(d[8:])} Aug" if isinstance(d, str) and d.startswith("2026-08") else d
+
+
+def page_unseen():
+    topbar()
+    rc_, RC = realcase()
+    f = RC["funnel"]
+    ptitle("Real case · new data", "Unseen Data", "1–4 Aug 2026 · not used in training · models applied, not retrained.")
+    flow = [("crawled", f["crawled"], False), ("unique", f["unique"], False), ("already in training", -f["already in training"], False),
+            ("unseen", f["unseen"], True), ("market news", RC["market_articles"], False)]
+    steps = '<span style="color:#3d5b6c;font-size:1.2rem">›</span>'.join(
+        f'<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid {BORDER};border-radius:12px;padding:12px 14px">'
+        f'<div style="font-size:1.35rem;font-weight:700;color:{CYAN if hl else TEXT}">{"−" if v < 0 else ""}{abs(v):,}</div><div style="font-size:.78rem;color:{MUTED}">{k}</div></div>'
+        for k, v, hl in flow)
+    st.markdown(f'<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">{steps}</div>', unsafe_allow_html=True)
+    sent = RC["sentiment"]
+    kpis([("Unseen articles", f"{f['unseen']:,}", f"{len(RC['outlets'])} outlets · {len(RC['days'])} days", False),
+          ("Market news", f"{RC['market_articles']:,}", f"{RC['market_articles'] / f['unseen']:.1%}", True),
+          ("Positive (predicted)", f"{sent['positive'] / sum(sent.values()):.0%}", f"training: {(mk['sentiment'] == 'positive').mean():.0%}", False),
+          ("Stocks", f"{RC['n_stocks']}", f"{RC['n_links']:,} links", False)])
+    l, r = st.columns(2)
+    with l, card_box("rc_day"):
+        days = sorted(RC["days"])
+        fig = go.Figure()
+        fig.add_bar(y=[day_label(d) for d in days], x=[RC["days"][d]["market"] for d in days], name="market", orientation="h", marker_color=CYAN)
+        fig.add_bar(y=[day_label(d) for d in days], x=[RC["days"][d]["articles"] - RC["days"][d]["market"] for d in days], name="other",
+                    orientation="h", marker_color="#2A4A55")
+        fig.update_layout(barmode="stack", title="Articles per day", yaxis=dict(autorange="reversed"))
+        plot(style(fig, 320), "Publication date (published_at) of the unseen articles. Market = Stage 1 answer (the URL label where it exists).")
+    with r, card_box("rc_out"):
+        o_ = pd.Series(RC["outlets"]).sort_values()
+        fig = go.Figure(go.Bar(x=o_.values, y=[OUTLET_SHORT.get(k, k) for k in o_.index], orientation="h", marker_color="#04B6CC",
+                               text=[f"{v:,}" for v in o_.values], textposition="outside"))
+        fig.update_layout(title="Articles per outlet", xaxis=dict(range=[0, o_.max() * 1.2]))
+        plot(style(fig, 320, False), "Number of unseen articles per news portal.")
+    l, r = st.columns(2)
+    with l, card_box("rc_sent"):
+        days = sorted(RC["sentiment_by_day"])
+        fig = go.Figure()
+        for s_ in ["positive", "neutral", "negative"]:
+            fig.add_bar(y=[day_label(d) for d in days], x=[RC["sentiment_by_day"][d].get(s_, 0) for d in days], name=s_, orientation="h",
+                        marker_color=SENT[s_])
+        fig.update_layout(barmode="stack", title="Predicted sentiment per day", yaxis=dict(autorange="reversed"))
+        plot(style(fig, 320), "Sentiment predicted by the Stage 2 model. These articles have no human labels, so this is a prediction, not a score.")
+    with r, card_box("rc_stk"):
+        t_ = pd.Series(RC["top_stocks"]).head(10).iloc[::-1]
+        fig = go.Figure(go.Bar(x=t_.values, y=t_.index, orientation="h", marker_color=CYAN, text=t_.values, textposition="outside"))
+        fig.update_layout(title="Most mentioned stocks", xaxis=dict(range=[0, t_.max() * 1.2]))
+        plot(style(fig, 320, False), "Stock codes written as 'Tbk (XXXX)' in the unseen market news. Open the Stock Profile page for any of them.")
+    news_library(rc_, "lib_real", "Unseen news library")
+
+
+def page_check():
+    topbar()
+    rc_, RC = realcase()
+    s1 = RC["stage1"]
+    a_ = s1["august_test"]
+    ptitle("Real case · Stage 1 on new data", "New-Data Check", f"{s1['n_labeled']:,} unseen articles with a URL label.")
+    lc = s1.get("label_check")
+    items = [("F1 · August test", f"{a_['f1']:.3f}", "333 articles", False),
+             ("F1 · unseen · URL labels", f"{s1['f1']:.3f}", f"{s1['n_labeled']:,} articles", not lc)]
+    if lc:
+        items += [("F1 · after human check", f"{lc['f1']:.3f}", "upper estimate · no retraining", True),
+                  ("Disagreements checked", f"{lc['model_right']} / {lc['reviewed']}", f"model right · URL right in {lc['url_right']}", False)]
+    else:
+        items += [("Change", f"{s1['f1'] - a_['f1']:+.3f}", f"precision {s1['precision']:.2f} · recall {s1['recall']:.2f}", False)]
+    kpis(items)
+    l, r = st.columns(2)
+    with l, card_box("chk_cm"):
+        cm_ = np.array(s1["confusion"])
+        fig = go.Figure(go.Heatmap(z=cm_, x=["pred. other", "pred. market"], y=["other", "market"], text=[[f"{v:,}" for v in row] for row in cm_],
+                                   texttemplate="%{text}", textfont=dict(size=16, color="#0B2420" if is_light() else "#E9F0F4"), colorscale=[[0, "#E6F4F2"], [1, "#7FD3C7"]] if is_light() else [[0, "#0E2A33"], [1, "#1F8F80"]], showscale=False))
+        fig.update_layout(title="Confusion matrix", yaxis=dict(autorange="reversed"))
+        plot(style(fig, 320, False), f"Rows: the URL label. Columns: the model (cut-off {THR:.2f}). {cm_[0, 1]} false alarms and {cm_[1, 0]} missed "
+             f"market articles out of {cm_.sum():,}.")
+    with r, card_box("chk_out"):
+        o_ = pd.DataFrame(s1["outlets"]).sort_values("f1")
+        fig = go.Figure(go.Bar(x=o_["f1"], y=[OUTLET_SHORT.get(k, k) for k in o_["outlet"]], orientation="h", text=[f"{v:.2f}" for v in o_["f1"]],
+                               textposition="outside", marker_color=[SENT["negative"] if v < 0.8 else CYAN for v in o_["f1"]]))
+        fig.update_layout(title="F1 per outlet", xaxis=dict(range=[0, 1.12]))
+        plot(style(fig, 320, False), "Outlets with at least 20 market articles. Detik mixes market and non-market news on one website, so its URL labels are "
+             "less reliable: the same weak spot as in training.")
+    rows = [(r_["title"], f"other · {r_['domain']}", f"market {r_['prob_market']:.0%}") for r_ in s1["false_alarms"][:3]] + \
+           [(r_["title"], f"market · {r_['domain']}", f"other {1 - r_['prob_market']:.0%}") for r_ in s1["missed"][:2]]
+    html = "".join(f'<div class="nrow" style="grid-template-columns:1fr 210px 110px"><div class="tt">{escape_html(t_)}</div>'
+                   f'<div class="m" style="color:{SENT["negative"]}">{u_}</div><div class="m" style="color:{SENT["positive"]}">{m_}</div></div>'
+                   for t_, u_, m_ in rows)
+    st.markdown(f'<div class="sec"><div class="h" style="font-size:1.1rem">Top “mistakes”</div><span>URL label vs model</span></div>{html}',
+                unsafe_allow_html=True)
+    if lc:
+        note(f"Holds up on new data. The 124 Detik disagreements were checked by hand without seeing either answer: the model was right in "
+             f"{lc['model_right']}, the URL label in {lc['url_right']}. With the corrected labels F1 is {lc['f1']:.3f} (Detik {lc['detik_f1']:.2f}). "
+             f"Only disagreements were checked, so the true score lies between {s1['f1']:.3f} and {lc['f1']:.3f}.")
+    else:
+        note("Holds up on new data. The weak spot is Detik, as in training — and several top “mistakes” are wrong URL labels, not model errors.")
+
 
 ROUTES = {"Overview": page_overview, "Workflow": page_workflow, "Data Source": page_data_source, "EDA": page_eda,
-          "Tools": page_tools, "Market Map": page_market_map, "Stock Profile": page_stock, "Model Results": page_results, "Test News": page_test}
+          "Tools": page_tools, "Market Map": page_market_map, "Stock Profile": page_stock, "Model Results": page_results, "Test News": page_test,
+          "Unseen Data": page_unseen, "New-Data Check": page_check}
 ROUTES[st.session_state.page]()
 st.sidebar.caption(f"Page built in {time.time() - _T0:.1f} s on the server")

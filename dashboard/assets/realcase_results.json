@@ -1,0 +1,205 @@
+{
+ "funnel": {
+  "crawled": 16351,
+  "unique": 11548,
+  "already in training": 3670,
+  "unseen": 7878
+ },
+ "market_articles": 1564,
+ "days": {
+  "2026-08-01": {
+   "articles": 2421,
+   "market": 407
+  },
+  "2026-08-02": {
+   "articles": 1281,
+   "market": 203
+  },
+  "2026-08-03": {
+   "articles": 3651,
+   "market": 842
+  },
+  "2026-08-04": {
+   "articles": 525,
+   "market": 112
+  }
+ },
+ "outlets": {
+  "antaranews": 3585,
+  "detik": 3005,
+  "bisnis": 533,
+  "cnbcindonesia": 489,
+  "kontan": 266
+ },
+ "sentiment": {
+  "positive": 940,
+  "neutral": 344,
+  "negative": 280
+ },
+ "sentiment_by_day": {
+  "2026-08-01": {
+   "positive": 236,
+   "neutral": 87,
+   "negative": 84
+  },
+  "2026-08-02": {
+   "positive": 119,
+   "neutral": 54,
+   "negative": 30
+  },
+  "2026-08-03": {
+   "positive": 515,
+   "neutral": 189,
+   "negative": 138
+  },
+  "2026-08-04": {
+   "positive": 70,
+   "negative": 28,
+   "neutral": 14
+  }
+ },
+ "top_stocks": {
+  "BBCA": 19,
+  "ANTM": 18,
+  "BRPT": 15,
+  "BMRI": 15,
+  "AMMN": 13,
+  "NCKL": 12,
+  "BBRI": 12,
+  "ICBP": 12,
+  "MAPI": 12,
+  "ASII": 11,
+  "INDY": 11,
+  "TLKM": 11
+ },
+ "n_stocks": 208,
+ "n_links": 2123,
+ "stage1": {
+  "n_labeled": 3434,
+  "precision": 0.861904761904762,
+  "recall": 0.8605388272583201,
+  "f1": 0.8612212529738303,
+  "confusion": [
+   [
+    2716,
+    87
+   ],
+   [
+    88,
+    543
+   ]
+  ],
+  "august_test": {
+   "precision": 0.916,
+   "recall": 0.894,
+   "f1": 0.905
+  },
+  "outlets": [
+   {
+    "outlet": "kontan",
+    "articles": 142,
+    "market": 132,
+    "precision": 1.0,
+    "recall": 0.985,
+    "f1": 0.992
+   },
+   {
+    "outlet": "cnbcindonesia",
+    "articles": 159,
+    "market": 121,
+    "precision": 0.991,
+    "recall": 0.893,
+    "f1": 0.939
+   },
+   {
+    "outlet": "bisnis",
+    "articles": 283,
+    "market": 249,
+    "precision": 0.995,
+    "recall": 0.88,
+    "f1": 0.934
+   },
+   {
+    "outlet": "detik",
+    "articles": 2834,
+    "market": 129,
+    "precision": 0.515,
+    "recall": 0.667,
+    "f1": 0.581
+   }
+  ],
+  "false_alarms": [
+   {
+    "title": "Telkom Raup Pendapatan Rp75,9 Triliun, Tumbuh 3,9% di Semester I 2026",
+    "domain": "inet.detik.com",
+    "prob_market": 0.979
+   },
+   {
+    "title": "Bisnis Seluler Bergairah Lagi, Telkom Raup Laba Rp10,6 Triliun di Semester I 2026",
+    "domain": "inet.detik.com",
+    "prob_market": 0.974
+   },
+   {
+    "title": "Membebaskan Sektor Riil dari Tekanan Merawat Independensi Bank Sentral",
+    "domain": "news.detik.com",
+    "prob_market": 0.974
+   },
+   {
+    "title": "Harga Minyak Turun Drastis Usai Donald Trump Batal Serang Iran",
+    "domain": "www.detik.com",
+    "prob_market": 0.938
+   },
+   {
+    "title": "Kinerja Telkomsel Tumbuh Sehat di Semester I 2026",
+    "domain": "inet.detik.com",
+    "prob_market": 0.925
+   }
+  ],
+  "missed": [
+   {
+    "title": "Harap-Cemas Keluarga Korban KMP Mutiara Sentosa II di Tanjung Perak",
+    "domain": "ekonomi.bisnis.com",
+    "prob_market": 0.045
+   },
+   {
+    "title": "111 Penumpang KM Mutiara Sentosa II Tiba di Tanjung Perak, Begini Kondisinya",
+    "domain": "ekonomi.bisnis.com",
+    "prob_market": 0.046
+   },
+   {
+    "title": "KM Mutiara Sentosa II Terbakar: 40 Orang Masih Menunggu Dievakuasi",
+    "domain": "ekonomi.bisnis.com",
+    "prob_market": 0.05
+   },
+   {
+    "title": "KM Mutiara Sentosa II Dievakuasi: 218 Penumpang Selamat, 4 Meninggal Dunia",
+    "domain": "ekonomi.bisnis.com",
+    "prob_market": 0.051
+   },
+   {
+    "title": "Bos BGN Ancam Pecat Pegawai Dapur MBG yang Langgar SOP",
+    "domain": "finance.detik.com",
+    "prob_market": 0.058
+   }
+  ],
+  "label_check": {
+   "reviewed": 124,
+   "model_right": 81,
+   "url_right": 43,
+   "precision": 0.9349206349206349,
+   "recall": 0.9174454828660437,
+   "f1": 0.9261006289308176,
+   "detik_f1": 0.8599348534201955,
+   "confusion": [
+    [
+     2751,
+     41
+    ],
+    [
+     53,
+     589
+    ]
+   ]
+  }
+ }
+}
